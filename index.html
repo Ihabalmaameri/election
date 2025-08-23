@@ -1,0 +1,404 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة بيانات الناخبين</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .rtl {
+            direction: rtl;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .voter-card:hover {
+            transform: translateY(-2px );
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .loading {
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            transform: translateX(400px);
+            transition: transform 0.3s ease;
+        }
+
+            .notification.show {
+                transform: translateX(0);
+            }
+    </style>
+</head>
+<body class="bg-gray-100 rtl">
+
+    <!-- نافذة الإشعارات -->
+    <div id="notification" class="notification max-w-sm">
+        <div class="bg-white border-l-4 border-blue-500 rounded-lg shadow-lg p-4">
+            <div class="flex items-center">
+                <i class="fas fa-info-circle text-blue-500 ml-3"></i>
+                <p id="notificationText" class="text-gray-800"></p>
+                <button onclick="hideNotification()" class="mr-auto text-gray-400 hover:text-gray-600"><i class="fas fa-times"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- صفحة تسجيل الدخول -->
+    <div id="loginPage" class="min-h-screen flex items-center justify-center">
+        <div class="max-w-md w-full bg-white rounded-lg shadow-lg p-8">
+            <div class="text-center mb-8">
+                <i class="fas fa-vote-yea text-4xl text-blue-600 mb-4"></i>
+                <h1 class="text-2xl font-bold text-gray-800">نظام إدارة بيانات الناخبين</h1>
+                <p class="text-gray-600 mt-2">الرجاء تسجيل الدخول للمتابعة</p>
+            </div>
+            <form id="loginForm" class="space-y-6">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">اسم المستخدم</label>
+                    <input type="text" id="username" class="w-full px-4 py-3 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="أدخل اسم المستخدم" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">كلمة المرور</label>
+                    <input type="password" id="password" class="w-full px-4 py-3 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="أدخل كلمة المرور" required>
+                </div>
+                <button type="submit" class="w-full bg-blue-600 text-white py-3 px-4 rounded-lg hover:bg-blue-700">
+                    <span id="loginBtnText">تسجيل الدخول</span>
+                    <i id="loginLoader" class="fas fa-spinner loading hidden mr-2"></i>
+                </button>
+            </form>
+            <div class="mt-6 text-center text-sm text-gray-600">
+                <p class="mb-2">حسابات تجريبية:</p>
+                <div class="bg-gray-50 p-3 rounded"><p><strong>أدمن:</strong> admin / admin123</p><p><strong>مستخدم:</strong> user1 / user123</p></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- الصفحة الرئيسية -->
+    <div id="mainPage" class="hidden">
+        <nav class="bg-blue-600 text-white shadow-lg">
+            <div class="max-w-7xl mx-auto px-4">
+                <div class="flex justify-between items-center py-4">
+                    <div class="flex items-center space-x-4 space-x-reverse"><i class="fas fa-vote-yea text-2xl"></i><h1 class="text-xl font-bold">نظام إدارة بيانات الناخبين</h1></div>
+                    <div class="flex items-center space-x-4 space-x-reverse">
+                        <span id="userWelcome" class="text-sm"></span>
+                        <button onclick="logout()" class="bg-red-500 hover:bg-red-600 px-4 py-2 rounded-lg"><i class="fas fa-sign-out-alt ml-2"></i>تسجيل الخروج</button>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <div class="max-w-7xl mx-auto px-4 py-8">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                <div class="bg-white p-6 rounded-lg shadow"><div class="flex items-center"><i class="fas fa-users text-3xl text-blue-500"></i><div class="mr-4"><p class="text-sm text-gray-600">إجمالي الناخبين</p><p id="totalVoters" class="text-2xl font-bold text-gray-800">0</p></div></div></div>
+                <div class="bg-white p-6 rounded-lg shadow"><div class="flex items-center"><i class="fas fa-user-plus text-3xl text-green-500"></i><div class="mr-4"><p class="text-sm text-gray-600">المضافين اليوم</p><p id="todayAdded" class="text-2xl font-bold text-gray-800">0</p></div></div></div>
+                <div class="bg-white p-6 rounded-lg shadow"><div class="flex items-center"><i class="fas fa-building text-3xl text-purple-500"></i><div class="mr-4"><p class="text-sm text-gray-600">المراكز الانتخابية</p><p id="totalCenters" class="text-2xl font-bold text-gray-800">0</p></div></div></div>
+                <div class="bg-white p-6 rounded-lg shadow"><div class="flex items-center"><i class="fas fa-sync-alt text-3xl text-orange-500"></i><div class="mr-4"><p class="text-sm text-gray-600">آخر تحديث</p><p id="lastUpdate" class="text-sm font-bold text-gray-800">الآن</p></div></div></div>
+            </div>
+
+            <div class="flex flex-wrap gap-4 mb-6">
+                <button onclick="showAddForm()" class="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg"><i class="fas fa-plus ml-2"></i>إضافة ناخب (تجريبي)</button>
+                <button onclick="refreshData()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg"><i id="refreshIcon" class="fas fa-sync-alt ml-2"></i><span id="refreshText">تحديث البيانات</span></button>
+                <button onclick="exportData()" class="bg-purple-600 hover:bg-purple-700 text-white px-6 py-3 rounded-lg"><i class="fas fa-download ml-2"></i>تصدير البيانات</button>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow mb-6">
+                <h3 class="text-lg font-bold mb-4">البحث والفلترة</h3>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <input type="text" id="searchName" placeholder="البحث بالاسم" class="w-full px-4 py-2 border rounded-lg">
+                    <input type="text" id="searchPhone" placeholder="البحث برقم الهاتف" class="w-full px-4 py-2 border rounded-lg">
+                    <input type="text" id="searchCenter" placeholder="رقم المركز الانتخابي" class="w-full px-4 py-2 border rounded-lg">
+                    <button onclick="searchVoters()" class="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg"><i class="fas fa-search ml-2"></i>بحث</button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-lg shadow">
+                <div class="px-6 py-4 border-b"><h3 class="text-lg font-bold">قائمة الناخبين</h3></div>
+                <div class="p-6">
+                    <div id="votersGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+                    <div id="emptyState" class="text-center py-12 hidden"><i class="fas fa-inbox text-4xl text-gray-400 mb-4"></i><p class="text-gray-600">لا توجد بيانات ناخبين. حاول تحديث البيانات.</p></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نموذج إضافة/تعديل ناخب -->
+    <div id="voterModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-8 max-w-2xl w-full mx-4 max-h-screen overflow-y-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h2 id="modalTitle" class="text-2xl font-bold text-gray-800">إضافة ناخب جديد</h2>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <form id="voterForm" class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div><label class="block text-sm font-medium">اسم الناخب *</label><input type="text" id="voterName" class="w-full px-4 py-3 border rounded-lg" required></div>
+                    <div><label class="block text-sm font-medium">تاريخ الميلاد *</label><input type="date" id="voterBirth" class="w-full px-4 py-3 border rounded-lg" required></div>
+                    <div><label class="block text-sm font-medium">رقم الهاتف *</label><input type="tel" id="voterPhone" class="w-full px-4 py-3 border rounded-lg" required></div>
+                    <div><label class="block text-sm font-medium">رقم المعرف *</label><input type="text" id="voterID" class="w-full px-4 py-3 border rounded-lg" required></div>
+                    <div><label class="block text-sm font-medium">رقم المركز الانتخابي *</label><input type="number" id="centerNumber" class="w-full px-4 py-3 border rounded-lg" required></div>
+                    <div><label class="block text-sm font-medium">اسم المركز *</label><input type="text" id="centerName" class="w-full px-4 py-3 border rounded-lg" required></div>
+                    <div class="md:col-span-2"><label class="block text-sm font-medium">رقم بطاقة الناخب *</label><input type="text" id="voterCard" class="w-full px-4 py-3 border rounded-lg" required></div>
+                    <div class="md:col-span-2"><label class="block text-sm font-medium">ملاحظات</label><textarea id="voterNotes" rows="3" class="w-full px-4 py-3 border rounded-lg"></textarea></div>
+                </div>
+                <div class="flex justify-end space-x-4 space-x-reverse pt-6 border-t">
+                    <button type="button" onclick="closeModal()" class="px-6 py-3 border rounded-lg">إلغاء</button>
+                    <button type="submit" class="px-6 py-3 bg-gray-400 text-white rounded-lg cursor-not-allowed" disabled title="الحفظ غير ممكن في هذا الوضع">حفظ (معطل)</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let currentUser = null;
+        let voters = [];
+        let users = [
+            { username: 'admin', password: 'admin123', role: 'admin', name: 'المدير العام' },
+            { username: 'user1', password: 'user123', role: 'user', name: 'المستخدم الأول' }
+        ];
+
+        document.addEventListener('DOMContentLoaded', function () {
+            loadFromLocalStorage();
+            setupEventListeners();
+            if (currentUser) {
+                showMainPage();
+            }
+        });
+
+        function setupEventListeners() {
+            document.getElementById('loginForm').addEventListener('submit', handleLogin);
+            document.getElementById('voterForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                showNotification('الحفظ غير ممكن في هذا الوضع التجريبي.', 'warning');
+            });
+            ['searchName', 'searchPhone', 'searchCenter'].forEach(id => {
+                document.getElementById(id).addEventListener('input', searchVoters);
+            });
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            showLoginLoader(true);
+            await new Promise(resolve => setTimeout(resolve, 500));
+            const user = users.find(u => u.username === username && u.password === password);
+
+            if (user) {
+                currentUser = user;
+                localStorage.setItem('currentUser', JSON.stringify(user));
+                showMainPage();
+            } else {
+                showNotification('اسم المستخدم أو كلمة المرور غير صحيحة', 'error');
+            }
+            showLoginLoader(false);
+        }
+
+        function showMainPage() {
+            document.getElementById('loginPage').classList.add('hidden');
+            document.getElementById('mainPage').classList.remove('hidden');
+            document.getElementById('userWelcome').textContent = `مرحباً، ${currentUser.name}`;
+            refreshData();
+        }
+
+        function updateUI(filteredVoters = null) {
+            const baseVoters = voters; // الجميع يرى نفس البيانات الآن
+            const votersToShow = filteredVoters || baseVoters;
+            updateStatistics(votersToShow);
+            renderVoters(votersToShow);
+        }
+
+        function updateStatistics(votersList) {
+            const today = new Date().toDateString();
+            const todayVoters = votersList.filter(v => v.addedDate && new Date(v.addedDate).toDateString() === today);
+            const uniqueCenters = [...new Set(votersList.map(v => v.centerNumber))];
+
+            document.getElementById('totalVoters').textContent = votersList.length;
+            document.getElementById('todayAdded').textContent = todayVoters.length;
+            document.getElementById('totalCenters').textContent = uniqueCenters.length;
+            document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString('ar-IQ');
+        }
+
+        function renderVoters(votersToShow) {
+            const grid = document.getElementById('votersGrid');
+            const emptyState = document.getElementById('emptyState');
+            if (votersToShow.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+            grid.innerHTML = votersToShow.map((voter, index) => `
+                    <div class="voter-card bg-white border rounded-lg p-6 shadow-sm transition-all duration-300">
+                        <div class="flex justify-between items-start mb-4">
+                            <h3 class="font-bold text-lg text-gray-800">${voter.name || 'لا يوجد اسم'}</h3>
+                            <div class="flex space-x-2 space-x-reverse">
+                                <button onclick="editVoter(${index})" class="text-blue-600 hover:text-blue-800" title="عرض التفاصيل"><i class="fas fa-eye"></i></button>
+                            </div>
+                        </div>
+                        <div class="space-y-2 text-sm text-gray-600">
+                            <p><i class="fas fa-phone w-4 ml-2 text-gray-400"></i>الهاتف: ${voter.phone || 'غير متوفر'}</p>
+                            <p><i class="fas fa-building w-4 ml-2 text-gray-400"></i>المركز: ${voter.centerNumber || 'غير متوفر'}</p>
+                            <p><i class="fas fa-vote-yea w-4 ml-2 text-gray-400"></i>بطاقة الناخب: ${voter.voterCard || 'غير متوفر'}</p>
+                        </div>
+                    </div>
+                `).join('');
+        }
+
+        function searchVoters() {
+            const searchName = document.getElementById('searchName').value.toLowerCase();
+            const searchPhone = document.getElementById('searchPhone').value;
+            const searchCenter = document.getElementById('searchCenter').value;
+            const filtered = voters.filter(voter =>
+                (!searchName || (voter.name && voter.name.toLowerCase().includes(searchName))) &&
+                (!searchPhone || (voter.phone && voter.phone.includes(searchPhone))) &&
+                (!searchCenter || (voter.centerNumber && voter.centerNumber.toString().includes(searchCenter)))
+            );
+            updateUI(filtered);
+        }
+
+        function showAddForm() {
+            document.getElementById('modalTitle').textContent = 'إضافة ناخب جديد (تجريبي)';
+            document.getElementById('voterForm').reset();
+            document.getElementById('voterModal').classList.add('flex');
+            document.getElementById('voterModal').classList.remove('hidden');
+        }
+
+        function editVoter(index) {
+            const voter = voters[index];
+            if (!voter) return;
+            document.getElementById('modalTitle').textContent = 'عرض بيانات الناخب';
+            document.getElementById('voterName').value = voter.name || '';
+            document.getElementById('voterBirth').value = voter.birth || '';
+            document.getElementById('voterPhone').value = voter.phone || '';
+            document.getElementById('voterID').value = voter.identityId || '';
+            document.getElementById('centerNumber').value = voter.centerNumber || '';
+            document.getElementById('centerName').value = voter.centerName || '';
+            document.getElementById('voterCard').value = voter.voterCard || '';
+            document.getElementById('voterNotes').value = voter.notes || '';
+            document.getElementById('voterModal').classList.add('flex');
+            document.getElementById('voterModal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('voterModal').classList.add('hidden');
+            document.getElementById('voterModal').classList.remove('flex');
+        }
+
+        async function refreshData() {
+            const refreshIcon = document.getElementById('refreshIcon');
+            refreshIcon.classList.add('loading');
+            showNotification('جاري تحميل البيانات من قاعدة البيانات...', 'info');
+
+            try {
+                const response = await fetch('database.json');
+                if (!response.ok) {
+                    throw new Error(`لا يمكن الوصول للملف (خطأ ${response.status})`);
+                }
+                const data = await response.json();
+                voters = data;
+                saveToLocalStorage();
+                updateUI();
+                showNotification('تم تحميل البيانات بنجاح', 'success');
+            } catch (error) {
+                console.error('Fetch error:', error);
+                showNotification('فشل تحميل قاعدة البيانات. تأكد من وجود ملف database.json', 'error');
+                voters = [];
+                updateUI();
+            } finally {
+                refreshIcon.classList.remove('loading');
+            }
+        }
+
+        function exportData() {
+            if (voters.length === 0) {
+                showNotification('لا توجد بيانات للتصدير', 'warning');
+                return;
+            }
+            const headers = Object.keys(voters[0]);
+            let csvContent = "data:text/csv;charset=utf-8," + headers.join(',') + '\n';
+            voters.forEach(voter => {
+                const row = headers.map(header => `"${String(voter[header] || '').replace(/"/g, '""')}"`).join(',');
+                csvContent += row + '\n';
+            });
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement('a');
+            link.setAttribute('href', encodedUri);
+            link.setAttribute('download', `voters_data_${new Date().toISOString().split('T')[0]}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function logout() {
+            currentUser = null;
+            localStorage.removeItem('currentUser');
+            voters = [];
+            document.getElementById('mainPage').classList.add('hidden');
+            document.getElementById('loginPage').classList.remove('hidden');
+            document.getElementById('loginForm').reset();
+        }
+
+        function showLoginLoader(show) {
+            document.getElementById('loginBtnText').classList.toggle('hidden', show);
+            document.getElementById('loginLoader').classList.toggle('hidden', !show);
+        }
+
+        function showNotification(message, type = 'info') {
+            const notification = document.getElementById('notification');
+            const notificationText = document.getElementById('notificationText');
+            const notificationElement = notification.firstElementChild;
+            const icon = notificationElement.querySelector('i');
+            notificationText.textContent = message;
+            notificationElement.className = 'bg-white border-l-4 rounded-lg shadow-lg p-4';
+            const types = {
+                success: { border: 'border-green-500', icon: 'fas fa-check-circle text-green-500' },
+                error: { border: 'border-red-500', icon: 'fas fa-exclamation-circle text-red-500' },
+                warning: { border: 'border-yellow-500', icon: 'fas fa-exclamation-triangle text-yellow-500' },
+                info: { border: 'border-blue-500', icon: 'fas fa-info-circle text-blue-500' }
+            };
+            const selectedType = types[type] || types['info'];
+            notificationElement.classList.add(selectedType.border);
+            icon.className = `${selectedType.icon} ml-3`;
+            notification.classList.add('show');
+            setTimeout(() => hideNotification(), 5000);
+        }
+
+        function hideNotification() {
+            document.getElementById('notification').classList.remove('show');
+        }
+
+        function saveToLocalStorage() {
+            localStorage.setItem('voters', JSON.stringify(voters));
+        }
+
+        function loadFromLocalStorage() {
+            const savedUser = localStorage.getItem('currentUser');
+            if (savedUser) currentUser = JSON.parse(savedUser);
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeModal();
+        });
+    </script>
+</body>
+</html>
